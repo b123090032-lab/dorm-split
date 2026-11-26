@@ -130,6 +130,7 @@
     <input id="fDate" type="date">
     <div class="err" id="fErr"></div>
     <button class="primary" id="fSubmit" style="width:100%;margin-top:6px">新增</button>
+    <button id="fCancel" style="width:100%;margin-top:6px" hidden>取消編輯</button>
   </section>
   <section class="card" id="rightCard">
     <div id="tab-list">
@@ -166,6 +167,8 @@ const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.
 function save(){ localStorage.setItem(STORE, JSON.stringify(S)); }
 function load(){ try{ const d=JSON.parse(localStorage.getItem(STORE)); if(d&&d.members) S=d; }catch(e){} }
 const mem = id => S.members.find(m=>m.id===id);
+// 使用者輸入的文字一律跳脫再放進 innerHTML（第3輪測試發現品項名稱可以塞 HTML）
+const esc = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ===== 分帳計算 =====
 // 依權重分配整數金額，餘數從前面的人開始各多 1 元
@@ -207,7 +210,7 @@ function renderMembers(){
   const box = $('members'); box.innerHTML = '';
   S.members.forEach(m=>{
     const el = document.createElement('span'); el.className='avatar';
-    el.innerHTML = `<span class="face" style="background:${m.color}">${m.emoji}</span>${m.name}<button title="刪除" data-del="${m.id}">✕</button>`;
+    el.innerHTML = `<span class="face" style="background:${/^#[0-9a-f]{6}$/i.test(m.color)?m.color:'#ccc'}">${esc(m.emoji)}</span>${esc(m.name)}<button title="刪除" data-del="${m.id}">✕</button>`;
     box.appendChild(el);
   });
   const add = document.createElement('span'); add.className='addm';
@@ -230,7 +233,7 @@ function addMember(){
 }
 function delMember(id){
   const used = S.expenses.some(e=>e.payer===id || id in e.split.parts);
-  if(used){ alert(`${mem(id).name} 已經有帳了，不能刪除（不然帳會對不起來）。要先把相關的紀錄刪掉。`); return; }
+  if(used){ alert(`${esc(mem(id).name)} 已經有帳了，不能刪除（不然帳會對不起來）。要先把相關的紀錄刪掉。`); return; }
   S.members = S.members.filter(m=>m.id!==id);
   F.split = F.split.filter(x=>x!==id); if(F.payer===id) F.payer=null;
   save(); renderAll();
@@ -246,8 +249,8 @@ function renderForm(){
   $('fSubmit').disabled = S.members.length<2;
   if(!F.payer && S.members[0]) F.payer = S.members[0].id;
   if(F.split.length===0) F.split = S.members.map(m=>m.id);
-  $('fPayer').innerHTML = S.members.map(m=>`<button class="chip ${F.payer===m.id?'on':''}" data-p="${m.id}">${m.emoji} ${m.name}</button>`).join('');
-  $('fSplit').innerHTML = S.members.map(m=>`<button class="chip ${F.split.includes(m.id)?'on':''}" data-s="${m.id}">${m.emoji} ${m.name}</button>`).join('');
+  $('fPayer').innerHTML = S.members.map(m=>`<button class="chip ${F.payer===m.id?'on':''}" data-p="${m.id}">${esc(m.emoji)} ${esc(m.name)}</button>`).join('');
+  $('fSplit').innerHTML = S.members.map(m=>`<button class="chip ${F.split.includes(m.id)?'on':''}" data-s="${m.id}">${esc(m.emoji)} ${esc(m.name)}</button>`).join('');
   $('fCat').innerHTML = Object.entries(CATS).map(([k,v])=>`<button class="chip ${F.cat===k?'on':''}" data-c="${k}">${v}</button>`).join('');
   $('fPayer').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{F.payer=b.dataset.p;renderForm();});
   $('fSplit').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
@@ -261,13 +264,13 @@ function renderParts(){
   const box = $('fParts'); const amt = parseInt($('fAmount').value)||0;
   if(F.mode==='equal'){
     const p = F.split.length ? allocate(amt,F.split,Object.fromEntries(F.split.map(id=>[id,1]))) : {};
-    box.innerHTML = F.split.map(id=>`<div class="part"><span>${mem(id).emoji} ${mem(id).name}</span><b>${money(p[id]||0)}</b></div>`).join('');
+    box.innerHTML = F.split.map(id=>`<div class="part"><span>${esc(mem(id).emoji)} ${esc(mem(id).name)}</span><b>${money(p[id]||0)}</b></div>`).join('');
   } else if(F.mode==='shares'){
-    box.innerHTML = F.split.map(id=>`<div class="part"><span>${mem(id).emoji} ${mem(id).name}</span><input type="number" min="1" data-sh="${id}" value="${F.shares[id]||1}"> 份 <b data-shv="${id}" style="width:60px;text-align:right"></b></div>`).join('');
+    box.innerHTML = F.split.map(id=>`<div class="part"><span>${esc(mem(id).emoji)} ${esc(mem(id).name)}</span><input type="number" min="1" data-sh="${id}" value="${F.shares[id]||1}"> 份 <b data-shv="${id}" style="width:60px;text-align:right"></b></div>`).join('');
     box.querySelectorAll('[data-sh]').forEach(i=>i.oninput=()=>{F.shares[i.dataset.sh]=parseFloat(i.value); updateShares();});
     updateShares();
   } else {
-    box.innerHTML = F.split.map(id=>`<div class="part"><span>${mem(id).emoji} ${mem(id).name}</span><input type="number" data-cu="${id}" value="${F.custom[id]||''}" placeholder="0"></div>`).join('') + `<div class="hint" id="cuLeft"></div>`;
+    box.innerHTML = F.split.map(id=>`<div class="part"><span>${esc(mem(id).emoji)} ${esc(mem(id).name)}</span><input type="number" data-cu="${id}" value="${F.custom[id]||''}" placeholder="0"></div>`).join('') + `<div class="hint" id="cuLeft"></div>`;
     box.querySelectorAll('[data-cu]').forEach(i=>i.oninput=()=>{F.custom[i.dataset.cu]=parseInt(i.value)||0; updateLeft();});
     updateLeft();
   }
@@ -299,9 +302,10 @@ function submit(){
     if(sum!==amount){ $('fErr').textContent='自訂金額加起來要等於總額'; return; }
   }
   const rec={id:editingId||uid('e'),title,amount,payer:F.payer,type:'expense',split:{mode:F.mode,parts},shares:F.mode==='shares'?{...F.shares}:undefined,cat:F.cat,date:$('fDate').value||today()};
-  if(editingId){ const i=S.expenses.findIndex(e=>e.id===editingId); S.expenses[i]=rec; toast('已儲存修改'); }
+  const ei = editingId ? S.expenses.findIndex(e=>e.id===editingId) : -1;
+  if(ei>=0){ S.expenses[ei]=rec; toast('已儲存修改'); }
   else { S.expenses.unshift(rec); toast(`已記錄「${title}」${money(amount)}`); }
-  editingId=null; $('fSubmit').textContent='新增'; $('formCard').classList.remove('editing');
+  editingId=null; $('fSubmit').textContent='新增'; $('formCard').classList.remove('editing'); $('fCancel').hidden=true;
   save();
   $('fTitle').value=''; $('fAmount').value=''; $('fErr').textContent=''; F.custom={};
   renderAll();
@@ -316,13 +320,13 @@ function renderList(){
   if(!rows.length){ box.innerHTML='<div class="empty">沒有符合條件的紀錄</div>'; return; }
   box.innerHTML = rows.map(e=>{
     const p = mem(e.payer);
-    const who = Object.keys(e.split.parts).map(id=>mem(id).emoji).join('');
+    const who = Object.keys(e.split.parts).map(id=>esc(mem(id).emoji)).join('');
     if(e.type==='transfer') return `<div class="exp transfer"><div class="ic">💸</div>
-      <div class="mid"><div class="t">${e.title}</div><div class="s">${e.date}・還款紀錄</div></div>
+      <div class="mid"><div class="t">${esc(e.title)}</div><div class="s">${e.date}・還款紀錄</div></div>
       <div class="amt">${money(e.amount)}</div>
       <div class="ops"><button data-rm="${e.id}">刪除</button></div></div>`;
     return `<div class="exp"><div class="ic">${CATS[e.cat].split(' ')[0]}</div>
-      <div class="mid"><div class="t">${e.title}</div><div class="s">${e.date}・${p.emoji}${p.name} 付・分給 ${who}</div></div>
+      <div class="mid"><div class="t">${esc(e.title)}</div><div class="s">${e.date}・${esc(p.emoji)}${esc(p.name)} 付・分給 ${who}</div></div>
       <div class="amt">${money(e.amount)}</div>
       <div class="ops"><button data-edit="${e.id}">編輯</button><button data-rm="${e.id}">刪除</button></div></div>`;
   }).join('');
@@ -332,7 +336,7 @@ function renderList(){
 function renderFilters(){
   const fc=$('fltCat'), fm=$('fltMem'), vc=fc.value, vm=fm.value;
   fc.innerHTML='<option value="">全部類別</option>'+Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
-  fm.innerHTML='<option value="">全部人</option>'+S.members.map(m=>`<option value="${m.id}">${m.emoji} ${m.name}</option>`).join('');
+  fm.innerHTML='<option value="">全部人</option>'+S.members.map(m=>`<option value="${m.id}">${esc(m.emoji)} ${esc(m.name)}</option>`).join('');
   fc.value=vc; fm.value=S.members.some(m=>m.id===vm)?vm:'';
 }
 // ===== 刪除 + 復原 =====
@@ -343,8 +347,13 @@ function toast(msg, undo){
   toastTimer=setTimeout(()=>{ $('toast').classList.remove('show'); undoFn=null; }, undo?5000:2500);
 }
 $('toastBtn').onclick=()=>{ if(undoFn){ undoFn(); undoFn=null; } $('toast').classList.remove('show'); };
+function cancelEdit(){
+  editingId=null; $('fSubmit').textContent='新增'; $('formCard').classList.remove('editing'); $('fCancel').hidden=true;
+  $('fTitle').value=''; $('fAmount').value=''; $('fErr').textContent=''; F.custom={}; renderForm();
+}
 function removeExpense(id){
   const i=S.expenses.findIndex(e=>e.id===id); if(i<0) return;
+  if(editingId===id) cancelEdit(); // 正在編輯的那筆被刪掉，就取消編輯（第3輪發現存檔會整筆消失）
   const [e]=S.expenses.splice(i,1); save(); renderAll();
   toast(`已刪除「${e.title}」`, ()=>{ S.expenses.splice(i,0,e); save(); renderAll(); toast('已復原'); });
 }
@@ -356,17 +365,17 @@ function startEdit(id){
   $('fTitle').value=e.title; $('fAmount').value=e.amount; $('fDate').value=e.date;
   F.payer=e.payer; F.split=Object.keys(e.split.parts); F.mode=e.split.mode; F.cat=e.cat;
   F.shares=e.shares?{...e.shares}:{}; F.custom=e.split.mode==='custom'?{...e.split.parts}:{};
-  $('fSubmit').textContent='儲存修改'; $('formCard').classList.add('editing');
+  $('fSubmit').textContent='儲存修改'; $('formCard').classList.add('editing'); $('fCancel').hidden=false;
   renderForm(); setTab('form');
 }
 function renderSettle(){
   const box = $('tab-settle'); const b = balances(); const t = settle();
   box.innerHTML = `<div class="bal">${S.members.map(m=>{
-      const x=b[m.id]; return `<div class="bcard"><div>${m.emoji} <b>${m.name}</b></div>
+      const x=b[m.id]; return `<div class="bcard"><div>${esc(m.emoji)} <b>${esc(m.name)}</b></div>
       <div class="hint">已付 ${money(x.paid)}・應付 ${money(x.owe)}</div>
       <div class="${x.net>=0?'pos':'neg'}"><b>${x.net>=0?'+':''}${money(x.net)}</b></div></div>`;}).join('')}</div>
     <h2 style="margin-top:16px">最少轉帳清單</h2>
-    ${t.length? t.map((r,i)=>`<div class="tr">${mem(r.from).emoji} ${mem(r.from).name}<span class="arrow">→ ${money(r.amount)} →</span>${mem(r.to).emoji} ${mem(r.to).name}<button class="paid" data-paid="${i}">已還款</button></div>`).join('') : (S.expenses.length?'<div class="empty">🎉 大家都結清了</div>':'<div class="empty">還沒有帳可以結算</div>')}
+    ${t.length? t.map((r,i)=>`<div class="tr">${esc(mem(r.from).emoji)} ${esc(mem(r.from).name)}<span class="arrow">→ ${money(r.amount)} →</span>${esc(mem(r.to).emoji)} ${esc(mem(r.to).name)}<button class="paid" data-paid="${i}">已還款</button></div>`).join('') : (S.expenses.length?'<div class="empty">🎉 大家都結清了</div>':'<div class="empty">還沒有帳可以結算</div>')}
     <div class="row"><button id="copyBtn" ${t.length?'':'disabled'}>📋 複製結算文字（貼到 LINE）</button></div>
     <h2 style="margin-top:18px">資料</h2>
     <div class="row">
@@ -404,20 +413,20 @@ function renderCharts(){
     const n=b[m.id].net, w=Math.abs(n)/max*(mid-70), y=i*rowH+6;
     const x=n>=0?mid:mid-w;
     return `<rect x="${x}" y="${y}" width="${w}" height="22" rx="6" fill="${n>=0?'#21a67a':'#e5484d'}"/>
-      <text x="${n>=0?mid-6:mid+6}" y="${y+16}" font-size="13" text-anchor="${n>=0?'end':'start'}">${m.emoji}${m.name}</text>
+      <text x="${n>=0?mid-6:mid+6}" y="${y+16}" font-size="13" text-anchor="${n>=0?'end':'start'}">${esc(m.emoji)}${esc(m.name)}</text>
       <text x="${n>=0?x+w+4:x-4}" y="${y+16}" font-size="12" text-anchor="${n>=0?'start':'end'}" fill="#666">${money(n)}</text>`;
   }).join('');
 }
 
 // ===== 已還款：記成一筆轉帳 =====
 function markPaid(r){
-  S.expenses.unshift({id:uid('t'),title:`${mem(r.from).name} 還給 ${mem(r.to).name}`,amount:r.amount,payer:r.from,type:'transfer',split:{mode:'custom',parts:{[r.to]:r.amount}},cat:'other',date:today()});
-  save(); renderAll(); toast(`已記錄：${mem(r.from).name} → ${mem(r.to).name} ${money(r.amount)}`);
+  S.expenses.unshift({id:uid('t'),title:`${esc(mem(r.from).name)} 還給 ${esc(mem(r.to).name)}`,amount:r.amount,payer:r.from,type:'transfer',split:{mode:'custom',parts:{[r.to]:r.amount}},cat:'other',date:today()});
+  save(); renderAll(); toast(`已記錄：${esc(mem(r.from).name)} → ${esc(mem(r.to).name)} ${money(r.amount)}`);
 }
 // ===== 複製結算文字 =====
 function settleText(t){
   const lines=[`【宿舍分帳】${today()} 結算`];
-  t.forEach(r=>lines.push(`${mem(r.from).name} → ${mem(r.to).name} ${money(r.amount)}`));
+  t.forEach(r=>lines.push(`${esc(mem(r.from).name)} → ${esc(mem(r.to).name)} ${money(r.amount)}`));
   lines.push(`（總支出 ${$('total').textContent}，用宿舍分帳小幫手算的）`);
   return lines.join('\n');
 }
@@ -435,7 +444,7 @@ function exportJSON(){
 function validData(d){
   if(!d||!Array.isArray(d.members)||!Array.isArray(d.expenses)) return false;
   const ids=new Set(d.members.map(m=>m.id));
-  return d.expenses.every(e=>ids.has(e.payer)&&Number.isInteger(e.amount)&&e.split&&e.split.parts&&
+  return d.expenses.every(e=>ids.has(e.payer)&&(e.cat in CATS)&&(e.type==='expense'||e.type==='transfer')&&Number.isInteger(e.amount)&&e.split&&e.split.parts&&
     Object.keys(e.split.parts).every(id=>ids.has(id))&&
     Object.values(e.split.parts).reduce((a,b)=>a+b,0)===e.amount);
 }
@@ -484,6 +493,7 @@ function renderAll(){
 document.querySelectorAll('#fMode button').forEach(b=>b.onclick=()=>{F.mode=b.dataset.mode;renderForm();});
 $('fAmount').addEventListener('input',()=>{ F.mode==='shares' ? updateShares() : F.mode==='custom' ? updateLeft() : renderParts(); });
 $('fSubmit').onclick = submit;
+$('fCancel').onclick = cancelEdit;
 document.querySelectorAll('#tabbar button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 ['q','fltCat','fltMem'].forEach(id=>$(id).addEventListener('input',renderList));
 window.addEventListener('resize',()=>{ if(document.body.dataset.tab==='chart') renderCharts(); });
