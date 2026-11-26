@@ -39,8 +39,6 @@
   .part input{width:100px}
   .hint{font-size:13px;color:var(--muted)}
   .err{color:var(--red);font-size:13px;min-height:18px}
-  .tabs{display:flex;gap:6px;margin-bottom:12px}
-  .tabs button.on{background:var(--accent);color:#fff}
   .exp{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
   .exp .ic{font-size:22px;width:36px;text-align:center}
   .exp .mid{flex:1;min-width:0}
@@ -53,7 +51,37 @@
   .tr{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:#fff8f3;margin-top:8px}
   .tr .arrow{flex:1;text-align:center;color:var(--muted)}
   .empty{text-align:center;color:var(--muted);padding:30px 0}
-  @media (max-width:820px){ main{grid-template-columns:1fr} }
+  .filters{display:grid;grid-template-columns:1fr 120px 110px;gap:6px;margin-bottom:6px}
+  .exp .ops{display:flex;gap:4px}
+  .exp .ops button{min-height:34px;padding:4px 8px;font-size:13px;background:#f6f0ea}
+  .chartrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .legend{display:grid;gap:4px;font-size:14px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+  #tabbar{max-width:1100px;margin:12px auto 0;display:grid;grid-template-columns:380px repeat(3,1fr);gap:6px;padding:0 16px}
+  #tabbar [data-tab=list]{grid-column:2}
+  #tabbar button{flex:1;display:flex;gap:6px;justify-content:center;align-items:center}
+  #tabbar button.on{background:var(--accent);color:#fff}
+  #tabbar [data-tab=form]{display:none}
+  body[data-tab=list] #tab-settle, body[data-tab=list] #tab-chart,
+  body[data-tab=settle] #tab-list, body[data-tab=settle] #tab-chart,
+  body[data-tab=chart] #tab-list, body[data-tab=chart] #tab-settle{display:none}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);background:#2d2a32;color:#fff;padding:10px 14px;border-radius:12px;display:flex;gap:12px;align-items:center;opacity:0;pointer-events:none;transition:.2s;z-index:20;max-width:92vw}
+  .toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+  .toast button{min-height:34px;background:var(--accent2);color:#2d2a32;font-weight:700;padding:4px 12px}
+  .editing{outline:3px solid var(--accent2)}
+  @media (max-width:820px){
+    main{grid-template-columns:1fr;padding-bottom:90px}
+    #tabbar{position:fixed;bottom:0;left:0;right:0;top:auto;background:#fff;padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #0001;z-index:10;max-width:none}
+    #tabbar button{flex-direction:column;gap:0;font-size:18px;padding:4px;background:none}
+    #tabbar button span{font-size:12px}
+    #tabbar button.on{background:#fff1ec;color:var(--accent)}
+    #tabbar [data-tab=form]{display:flex}
+    body:not([data-tab=form]) #formCard{display:none}
+    body[data-tab=form] #rightCard{display:none}
+    .toast{bottom:84px}
+    .filters{grid-template-columns:1fr 1fr}
+    .filters #q{grid-column:1/-1}
+  }
 </style>
 </head>
 <body>
@@ -64,6 +92,12 @@
     <div class="members" id="members"></div>
   </div>
 </header>
+<nav id="tabbar">
+  <button data-tab="form">✏️<span>記一筆</span></button>
+  <button data-tab="list">📋<span>明細</span></button>
+  <button data-tab="settle">💰<span>結算</span></button>
+  <button data-tab="chart">📊<span>圖表</span></button>
+</nav>
 <main>
   <section class="card" id="formCard">
     <h2>✏️ 記一筆</h2>
@@ -89,15 +123,26 @@
     <div class="err" id="fErr"></div>
     <button class="primary" id="fSubmit" style="width:100%;margin-top:6px">新增</button>
   </section>
-  <section class="card">
-    <div class="tabs">
-      <button data-tab="list" class="on">📋 明細</button>
-      <button data-tab="settle">💰 結算</button>
+  <section class="card" id="rightCard">
+    <div id="tab-list">
+      <div class="filters">
+        <input id="q" placeholder="🔍 搜尋品項">
+        <select id="fltCat"><option value="">全部類別</option></select>
+        <select id="fltMem"><option value="">全部人</option></select>
+      </div>
+      <div id="listBox"></div>
     </div>
-    <div id="tab-list"></div>
-    <div id="tab-settle" hidden></div>
+    <div id="tab-settle"></div>
+    <div id="tab-chart">
+      <h2>錢都花在哪？</h2>
+      <div class="chartrow"><svg id="donut" viewBox="0 0 200 200" width="200" height="200"></svg><div id="legend" class="legend"></div></div>
+      <h2 style="margin-top:18px">每個人的淨額</h2>
+      <div class="hint">往右（綠）= 別人欠他，往左（紅）= 他欠別人</div>
+      <svg id="bars" width="100%" height="10"></svg>
+    </div>
   </section>
 </main>
+<div id="toast" class="toast"><span id="toastMsg"></span><button id="toastBtn" hidden>復原</button></div>
 <script>
 const CATS = { food:'🍜 餐飲', daily:'🧻 日用品', util:'💡 水電', fun:'🎮 娛樂', other:'📦 其他' };
 const COLORS = ['#ff7a59','#4f8cff','#21a67a','#b36bff','#ffb020','#ff5fa2','#13b5c8','#8a6d3b'];
@@ -238,7 +283,10 @@ function submit(){
     const sum = Object.values(parts).reduce((a,b)=>a+b,0);
     if(sum!==amount){ $('fErr').textContent='自訂金額加起來要等於總額'; return; }
   }
-  S.expenses.unshift({id:uid('e'),title,amount,payer:F.payer,type:'expense',split:{mode:F.mode,parts},shares:F.mode==='shares'?{...F.shares}:undefined,cat:F.cat,date:$('fDate').value||today()});
+  const rec={id:editingId||uid('e'),title,amount,payer:F.payer,type:'expense',split:{mode:F.mode,parts},shares:F.mode==='shares'?{...F.shares}:undefined,cat:F.cat,date:$('fDate').value||today()};
+  if(editingId){ const i=S.expenses.findIndex(e=>e.id===editingId); S.expenses[i]=rec; toast('已儲存修改'); }
+  else { S.expenses.unshift(rec); toast(`已記錄「${title}」${money(amount)}`); }
+  editingId=null; $('fSubmit').textContent='新增'; $('formCard').classList.remove('editing');
   save();
   $('fTitle').value=''; $('fAmount').value=''; $('fErr').textContent=''; F.custom={};
   renderAll();
@@ -246,15 +294,51 @@ function submit(){
 
 // ===== 明細 / 結算 =====
 function renderList(){
-  const box = $('tab-list');
+  const box = $('listBox');
   if(!S.expenses.length){ box.innerHTML='<div class="empty">還沒有任何紀錄，先記一筆吧！</div>'; return; }
-  box.innerHTML = S.expenses.map(e=>{
+  const q=$('q').value.trim(), fc=$('fltCat').value, fm=$('fltMem').value;
+  const rows = S.expenses.filter(e=>(!q||e.title.includes(q)) && (!fc||e.cat===fc) && (!fm||e.payer===fm||fm in e.split.parts));
+  if(!rows.length){ box.innerHTML='<div class="empty">沒有符合條件的紀錄</div>'; return; }
+  box.innerHTML = rows.map(e=>{
     const p = mem(e.payer);
     const who = Object.keys(e.split.parts).map(id=>mem(id).emoji).join('');
     return `<div class="exp"><div class="ic">${CATS[e.cat].split(' ')[0]}</div>
       <div class="mid"><div class="t">${e.title}</div><div class="s">${e.date}・${p.emoji}${p.name} 付・分給 ${who}</div></div>
-      <div class="amt">${money(e.amount)}</div></div>`;
+      <div class="amt">${money(e.amount)}</div>
+      <div class="ops"><button data-edit="${e.id}">編輯</button><button data-rm="${e.id}">刪除</button></div></div>`;
   }).join('');
+  box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>removeExpense(b.dataset.rm));
+  box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>startEdit(b.dataset.edit));
+}
+function renderFilters(){
+  const fc=$('fltCat'), fm=$('fltMem'), vc=fc.value, vm=fm.value;
+  fc.innerHTML='<option value="">全部類別</option>'+Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  fm.innerHTML='<option value="">全部人</option>'+S.members.map(m=>`<option value="${m.id}">${m.emoji} ${m.name}</option>`).join('');
+  fc.value=vc; fm.value=S.members.some(m=>m.id===vm)?vm:'';
+}
+// ===== 刪除 + 復原 =====
+let toastTimer=null, undoFn=null;
+function toast(msg, undo){
+  $('toastMsg').textContent=msg; $('toastBtn').hidden=!undo; undoFn=undo||null;
+  $('toast').classList.add('show'); clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{ $('toast').classList.remove('show'); undoFn=null; }, undo?5000:2500);
+}
+$('toastBtn').onclick=()=>{ if(undoFn){ undoFn(); undoFn=null; } $('toast').classList.remove('show'); };
+function removeExpense(id){
+  const i=S.expenses.findIndex(e=>e.id===id); if(i<0) return;
+  const [e]=S.expenses.splice(i,1); save(); renderAll();
+  toast(`已刪除「${e.title}」`, ()=>{ S.expenses.splice(i,0,e); save(); renderAll(); toast('已復原'); });
+}
+// ===== 編輯 =====
+let editingId=null;
+function startEdit(id){
+  const e=S.expenses.find(x=>x.id===id); if(!e) return;
+  editingId=id;
+  $('fTitle').value=e.title; $('fAmount').value=e.amount; $('fDate').value=e.date;
+  F.payer=e.payer; F.split=Object.keys(e.split.parts); F.mode=e.split.mode; F.cat=e.cat;
+  F.shares=e.shares?{...e.shares}:{}; F.custom=e.split.mode==='custom'?{...e.split.parts}:{};
+  $('fSubmit').textContent='儲存修改'; $('formCard').classList.add('editing');
+  renderForm(); setTab('form');
 }
 function renderSettle(){
   const box = $('tab-settle'); const b = balances(); const t = settle();
@@ -265,20 +349,54 @@ function renderSettle(){
     <h2 style="margin-top:16px">最少轉帳清單</h2>
     ${t.length? t.map(r=>`<div class="tr">${mem(r.from).emoji} ${mem(r.from).name}<span class="arrow">→ ${money(r.amount)} →</span>${mem(r.to).emoji} ${mem(r.to).name}</div>`).join('') : '<div class="empty">🎉 大家都結清了</div>'}`;
 }
+// ===== 圖表 =====
+const CAT_COLORS={food:'#ff7a59',daily:'#4f8cff',util:'#ffb020',fun:'#b36bff',other:'#9aa0a6'};
+function renderCharts(){
+  const sum={}; let tot=0;
+  S.expenses.filter(e=>e.type==='expense').forEach(e=>{ sum[e.cat]=(sum[e.cat]||0)+e.amount; tot+=e.amount; });
+  const svg=$('donut'); let html='', a0=-Math.PI/2;
+  if(!tot){ html='<circle cx="100" cy="100" r="70" fill="none" stroke="#eee" stroke-width="34"/><text x="100" y="105" text-anchor="middle" font-size="14" fill="#999">還沒有資料</text>'; }
+  else Object.entries(sum).forEach(([k,v])=>{
+    const a1=a0+v/tot*Math.PI*2, large=(a1-a0)>Math.PI?1:0;
+    const p=(a)=>`${100+70*Math.cos(a)} ${100+70*Math.sin(a)}`;
+    html+=`<path d="M ${p(a0)} A 70 70 0 ${large} 1 ${p(a1)}" fill="none" stroke="${CAT_COLORS[k]}" stroke-width="34"/>`;
+    a0=a1;
+  });
+  if(tot) html+=`<text x="100" y="98" text-anchor="middle" font-size="13" fill="#888">總支出</text><text x="100" y="118" text-anchor="middle" font-size="18" font-weight="700">${money(tot)}</text>`;
+  svg.innerHTML=html;
+  $('legend').innerHTML=Object.entries(sum).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><i style="background:${CAT_COLORS[k]}"></i>${CATS[k]} ${money(v)}（${Math.round(v/tot*100)}%）</div>`).join('');
+  // 淨額長條
+  const b=balances(), bars=$('bars'), W=bars.clientWidth||500, rowH=34, H=S.members.length*rowH+10;
+  bars.setAttribute('height',H);
+  const max=Math.max(1,...S.members.map(m=>Math.abs(b[m.id].net))), mid=W/2;
+  bars.innerHTML=`<line x1="${mid}" y1="0" x2="${mid}" y2="${H}" stroke="#ddd"/>`+S.members.map((m,i)=>{
+    const n=b[m.id].net, w=Math.abs(n)/max*(mid-70), y=i*rowH+6;
+    const x=n>=0?mid:mid-w;
+    return `<rect x="${x}" y="${y}" width="${w}" height="22" rx="6" fill="${n>=0?'#21a67a':'#e5484d'}"/>
+      <text x="${n>=0?mid-6:mid+6}" y="${y+16}" font-size="13" text-anchor="${n>=0?'end':'start'}">${m.emoji}${m.name}</text>
+      <text x="${n>=0?x+w+4:x-4}" y="${y+16}" font-size="12" text-anchor="${n>=0?'start':'end'}" fill="#666">${money(n)}</text>`;
+  }).join('');
+}
+// ===== 分頁 =====
+function setTab(t){
+  if(t==='form' && window.innerWidth>820) t=document.body.dataset.tab&&document.body.dataset.tab!=='form'?document.body.dataset.tab:'list';
+  document.body.dataset.tab=t;
+  document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  if(t==='chart') renderCharts();
+}
 function renderAll(){
   $('total').textContent = money(S.expenses.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amount,0));
-  renderMembers(); renderForm(); renderList(); renderSettle();
+  renderMembers(); renderForm(); renderFilters(); renderList(); renderSettle(); renderCharts();
 }
 
 document.querySelectorAll('#fMode button').forEach(b=>b.onclick=()=>{F.mode=b.dataset.mode;renderForm();});
 $('fAmount').addEventListener('input',()=>{ F.mode==='shares' ? updateShares() : F.mode==='custom' ? updateLeft() : renderParts(); });
 $('fSubmit').onclick = submit;
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  $('tab-list').hidden = b.dataset.tab!=='list'; $('tab-settle').hidden = b.dataset.tab!=='settle';
-});
+document.querySelectorAll('#tabbar button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+['q','fltCat','fltMem'].forEach(id=>$(id).addEventListener('input',renderList));
+window.addEventListener('resize',()=>{ if(document.body.dataset.tab==='chart') renderCharts(); });
 $('fDate').value = today();
-load(); renderAll();
+load(); renderAll(); setTab(window.innerWidth>820?'list':'form');
 </script>
 </body>
 </html>
