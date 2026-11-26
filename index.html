@@ -326,7 +326,7 @@ function submit(){
   else { S.expenses.unshift(rec); toast(`已記錄「${title}」${money(amount)}`); }
   editingId=null; $('fSubmit').textContent='新增'; $('formCard').classList.remove('editing'); $('fCancel').hidden=true;
   save();
-  $('fTitle').value=''; $('fAmount').value=''; $('fErr').textContent=''; F.custom={};
+  $('fTitle').value=''; $('fAmount').value=''; $('fErr').textContent=''; F.custom={}; F.shares={}; // 份數也要清掉，不然下一筆會沿用（第5輪發現）
   renderAll();
 }
 
