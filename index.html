@@ -106,8 +106,9 @@ const STORE = 'dormsplit.v1';
 let S = { members:[], expenses:[] };
 const $ = id => document.getElementById(id);
 const uid = p => p + Math.random().toString(36).slice(2,8);
-const money = n => '$' + n.toLocaleString();
-const today = () => new Date().toISOString().slice(0,10);
+const money = n => (n<0?'−$':'$') + Math.abs(n).toLocaleString();
+// 用本地時間（toISOString 是 UTC，台灣早上 8 點前會變成前一天）
+const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 
 function save(){ localStorage.setItem(STORE, JSON.stringify(S)); }
 function load(){ try{ const d=JSON.parse(localStorage.getItem(STORE)); if(d&&d.members) S=d; }catch(e){} }
@@ -173,7 +174,10 @@ function addMember(){
   save(); renderAll();
 }
 function delMember(id){
+  const used = S.expenses.some(e=>e.payer===id || id in e.split.parts);
+  if(used){ alert(`${mem(id).name} 已經有帳了，不能刪除（不然帳會對不起來）。要先把相關的紀錄刪掉。`); return; }
   S.members = S.members.filter(m=>m.id!==id);
+  F.split = F.split.filter(x=>x!==id); if(F.payer===id) F.payer=null;
   save(); renderAll();
 }
 
@@ -199,13 +203,20 @@ function renderParts(){
     const p = F.split.length ? allocate(amt,F.split,Object.fromEntries(F.split.map(id=>[id,1]))) : {};
     box.innerHTML = F.split.map(id=>`<div class="part"><span>${mem(id).emoji} ${mem(id).name}</span><b>${money(p[id]||0)}</b></div>`).join('');
   } else if(F.mode==='shares'){
-    box.innerHTML = F.split.map(id=>`<div class="part"><span>${mem(id).emoji} ${mem(id).name}</span><input type="number" min="1" data-sh="${id}" value="${F.shares[id]||1}"> 份</div>`).join('');
-    box.querySelectorAll('[data-sh]').forEach(i=>i.oninput=()=>{F.shares[i.dataset.sh]=parseFloat(i.value);});
+    box.innerHTML = F.split.map(id=>`<div class="part"><span>${mem(id).emoji} ${mem(id).name}</span><input type="number" min="1" data-sh="${id}" value="${F.shares[id]||1}"> 份 <b data-shv="${id}" style="width:60px;text-align:right"></b></div>`).join('');
+    box.querySelectorAll('[data-sh]').forEach(i=>i.oninput=()=>{F.shares[i.dataset.sh]=parseFloat(i.value); updateShares();});
+    updateShares();
   } else {
     box.innerHTML = F.split.map(id=>`<div class="part"><span>${mem(id).emoji} ${mem(id).name}</span><input type="number" data-cu="${id}" value="${F.custom[id]||''}" placeholder="0"></div>`).join('') + `<div class="hint" id="cuLeft"></div>`;
     box.querySelectorAll('[data-cu]').forEach(i=>i.oninput=()=>{F.custom[i.dataset.cu]=parseInt(i.value)||0; updateLeft();});
     updateLeft();
   }
+}
+function shareWeights(){ return Object.fromEntries(F.split.map(id=>[id, F.shares[id]>0 ? F.shares[id] : 1])); }
+function updateShares(){
+  const amt = parseInt($('fAmount').value)||0;
+  const p = F.split.length ? allocate(amt,F.split,shareWeights()) : {};
+  document.querySelectorAll('[data-shv]').forEach(b=>b.textContent=money(p[b.dataset.shv]||0));
 }
 function updateLeft(){
   const amt = parseInt($('fAmount').value)||0;
@@ -215,12 +226,13 @@ function updateLeft(){
 }
 function submit(){
   const title = $('fTitle').value.trim() || '未命名';
-  const amount = Number($('fAmount').value);
-  if(!amount || amount<=0){ $('fErr').textContent='金額要大於 0'; return; }
+  const raw = $('fAmount').value.trim();
+  const amount = Number(raw);
+  if(!raw || !Number.isInteger(amount) || amount<=0){ $('fErr').textContent='金額要是大於 0 的整數（元）'; return; }
   if(F.split.length===0){ $('fErr').textContent='至少要選一個人分攤'; return; }
   let parts;
   if(F.mode==='equal') parts = allocate(amount,F.split,Object.fromEntries(F.split.map(id=>[id,1])));
-  else if(F.mode==='shares') parts = allocate(amount,F.split,Object.fromEntries(F.split.map(id=>[id,F.shares[id]||1])));
+  else if(F.mode==='shares') parts = allocate(amount,F.split,shareWeights());
   else{
     parts = Object.fromEntries(F.split.map(id=>[id,F.custom[id]||0]));
     const sum = Object.values(parts).reduce((a,b)=>a+b,0);
@@ -259,7 +271,7 @@ function renderAll(){
 }
 
 document.querySelectorAll('#fMode button').forEach(b=>b.onclick=()=>{F.mode=b.dataset.mode;renderForm();});
-$('fAmount').addEventListener('input',()=>{ if(F.mode!=='shares') renderParts(); });
+$('fAmount').addEventListener('input',()=>{ F.mode==='shares' ? updateShares() : F.mode==='custom' ? updateLeft() : renderParts(); });
 $('fSubmit').onclick = submit;
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
