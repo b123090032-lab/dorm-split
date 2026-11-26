@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏠</text></svg>">
 <title>宿舍分帳小幫手 Dorm Split</title>
 <style>
   :root{--bg:#fff8f0;--card:#ffffff;--text:#2d2a32;--muted:#8a8494;--line:#efe6dc;--accent:#ff7a59;--accent2:#ffb347;--green:#21a67a;--red:#e5484d;--radius:16px}
@@ -76,7 +77,10 @@
   .tr .paid{min-height:34px;padding:4px 10px;font-size:13px;background:#e3f6ee;color:var(--green);font-weight:700}
   .exp.transfer{opacity:.75}
   .onboard{background:#fff1ec;border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px}
+  footer{max-width:1100px;margin:0 auto;padding:4px 16px 30px;font-size:13px;color:var(--muted)}
+  footer a{color:var(--accent)}
   @media (max-width:820px){
+    footer{padding-bottom:100px}
     header{padding:12px 14px 10px}
     h1{font-size:18px;display:inline}
     .total{display:inline;margin-left:8px}
@@ -160,6 +164,7 @@
     </div>
   </section>
 </main>
+<footer>生成式AI 第五週作業（補交）・<a href="https://github.com/b123090032-lab/dorm-split/blob/main/SPEC.md">規格書</a>・<a href="https://github.com/b123090032-lab/dorm-split/blob/main/ITERATIONS.md">AI 修改紀錄</a>・<a href="https://github.com/b123090032-lab/dorm-split">原始碼</a></footer>
 <div id="toast" class="toast"><span id="toastMsg"></span><button id="toastBtn" hidden>復原</button></div>
 <script>
 const CATS = { food:'🍜 餐飲', daily:'🧻 日用品', util:'💡 水電', fun:'🎮 娛樂', other:'📦 其他' };
